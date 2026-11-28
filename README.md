@@ -9,6 +9,12 @@ A local-first sequence analysis GUI for Windows. The browser and React frontend 
 
 Windows向けのローカル配列解析GUIです。ブラウザとReact frontendはWindows、FastAPI・NCBI BLAST+・Primer3はWSL2 Ubuntuで動きます。ゲノムとBLAST DBは利用者のPC内に置きます。
 
+## 同じ配列を複数の方法で調べる / Following a sequence across analyses
+
+BLAST検索、既存プライマーの確認、マーカー設計を同じローカル作業環境から使えます。プライマー設計は組み込みの `primerblast-oss` を呼び出し、GUIとCLIが共通の解析結果を扱います。配列相同性を示すヒットと、プライマーペアが作り得る産物は別々の根拠として確認できます。
+
+Search a local reference, inspect an existing primer pair, and design markers in one workbench. The GUI and CLI use the embedded primer engine and share its evidence. Inspect the alignment for a homology question and the paired product for a PCR question. [Worked examples and implementation](backend/bioapi/tests/test_embedded_primer_engine.py)
+
 ## Features / 機能
 
 Workbench is the upper application for breeding and gene-research workflows.
