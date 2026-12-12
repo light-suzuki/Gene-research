@@ -139,52 +139,28 @@ export const SequenceViewer: React.FC = () => {
   };
 
   return (
-    <section>
-      <h2 className="panel-title">{en ? "Sequence analysis & SeqViz" : "Sequence 解析 & SeqViz"}</h2>
-      <p className="panel-hint">
-        {en ? "Paste a FASTA or DNA sequence to inspect GC content, ORFs, restriction sites, and the SeqViz view." : "FASTA または DNA 配列を貼り付けて、ORF・制限酵素・SeqViz の両ビューに反映します。"}
-      </p>
-      <div className="primer-row" style={{ marginBottom: "0.4rem" }}>
-        <button
-          type="button"
-          className="seq-button secondary"
-          onClick={() => {
-            const md = buildMarkdownReport();
-            if (!md) return;
-            downloadMarkdown(md, "sequence_analysis");
-          }}
-          disabled={!basic}
-        >
-          {en ? "Save results as Markdown" : "結果を Markdown として保存"}
-        </button>
-        <button
-          type="button"
-          className="seq-button secondary"
-          onClick={() => {
-            const md = buildMarkdownReport();
-            if (!md) return;
-            openPrintViewForMarkdown(md, "Sequence 解析レポート");
-          }}
-          disabled={!basic}
-        >
-          {en ? "Open printable view (save as PDF)" : "印刷用ビューを開く（PDF 保存に利用）"}
-        </button>
-      </div>
-      <div className="seq-viewer">
-        <div className="seq-input-panel">
+    <section className="sequence-analysis">
+      <h2 className="panel-title">{en ? "Sequence analysis & SeqViz" : "配列解析・SeqViz"}</h2>
+      <div className="sequence-fields">
+        <label className="sequence-source">
+          <span>{en ? "DNA sequence" : "DNA 配列"}<small>FASTA / DNA</small></span>
+          <textarea
+            className="seq-textarea"
+            rows={8}
+            spellCheck={false}
+            autoCapitalize="off"
+            placeholder={en ? "Paste a FASTA record or DNA sequence here" : "FASTA または DNA 配列を貼り付けてください"}
+            value={sequence}
+            onChange={(e) => setSequence(e.target.value)}
+          />
+        </label>
+        <div className="seq-input-panel sequence-options">
+          <h3>{en ? "Analysis settings" : "解析条件"}</h3>
           <label className="seq-label">
-            {en ? "DNA sequence:" : "解析したい配列（DNA）:"}
-            <textarea
-              className="seq-textarea"
-              rows={8}
-              placeholder={en ? "Example: ATGCGT..." : "例: ATGCGT..."}
-              value={sequence}
-              onChange={(e) => setSequence(e.target.value)}
-            />
-          </label>
-
-          <label className="seq-label">
-            {en ? "Restriction enzymes (comma-separated):" : "制限酵素（カンマ区切り）:"}
+            <span>
+              {en ? "Restriction enzymes" : "制限酵素"}
+              <small>{en ? "Comma-separated" : "カンマ区切り"}</small>
+            </span>
             <input
               type="text"
               className="seq-input"
@@ -192,103 +168,135 @@ export const SequenceViewer: React.FC = () => {
               onChange={(e) => setEnzymesInput(e.target.value)}
             />
           </label>
-
+          <EnzymePicker onAdd={name => setEnzymesInput(previous => Array.from(new Set([...previous.split(",").map(value => value.trim()).filter(Boolean),name])).join(","))} />
           <button
             type="button"
             className="seq-button"
             onClick={handleAnalyze}
             disabled={loading}
           >
-            {loading ? (en ? "Analyzing..." : "解析中...") : (en ? "Analyze sequence" : "この配列を解析する")}
+            {loading ? (en ? "Analyzing..." : "解析中...") : (en ? "Analyze sequence" : "配列を解析")}
           </button>
-
-          {error && <p className="seq-error">{en ? "Error" : "エラー"}: {error}</p>}
+          {error && <p role="alert" className="seq-error">{en ? "Error" : "エラー"}: {error}</p>}
         </div>
+      </div>
 
-        <div className="seq-results">
+      <div className="seq-results sequence-output" aria-busy={loading}>
+        <div className="sequence-output-header">
+          <h3>{en ? "Analysis results" : "解析結果"}</h3>
           {basic && (
-            <section className="seq-result-block">
-              <h2>{en ? "Basic information" : "Basic 情報"}</h2>
-              <p>{en ? "Length" : "塩基数"}: {basic.length} bp</p>
-              <p>{en ? "GC content" : "GC 含量"}: {basic.gc_percent.toFixed(2)} %</p>
-              {(orfs.length > 0 || restrictionSites.length > 0) && (
-                <SequenceTrack
-                  length={basic.length}
-                  orfs={orfs}
-                  restrictionSites={restrictionSites}
-                />
-              )}
-              <div className="seqviz-wrapper">
-                <SeqvizViewer
-                  sequence={sequence}
-                  name="Custom sequence"
-                />
-              </div>
-            </section>
-          )}
-
-          {orfs.length > 0 && (
-            <section className="seq-result-block">
-              <h2>{en ? "ORF candidates" : "ORF の候補"}</h2>
-              <table className="seq-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>フレーム</th>
-                    <th>開始</th>
-                    <th>終了</th>
-                    <th>長さ (aa)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orfs.map((orf, idx) => (
-                    <tr key={`${orf.frame}-${orf.start}-${orf.end}-${idx}`}>
-                      <td>{idx + 1}</td>
-                      <td>{orf.frame}</td>
-                      <td>{orf.start}</td>
-                      <td>{orf.end}</td>
-                      <td>{orf.length_aa}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          )}
-
-          <EnzymePicker onAdd={name => setEnzymesInput(previous => Array.from(new Set([...previous.split(",").map(value => value.trim()).filter(Boolean),name])).join(","))} />
-          {restrictionSites.length > 0 && (
-            <section className="seq-result-block">
-              <h2>{en ? "Restriction sites" : "制限酵素サイト"}</h2>
-              <table className="seq-table">
-                <thead>
-                  <tr>
-                    <th>酵素</th>
-                    <th>{en ? "First base after cleavage (1-based)" : "切断後の最初の塩基（1始まり）"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {restrictionSites.map((site) => (
-                    <tr key={site.enzyme}>
-                      <td>{site.enzyme}</td>
-                      <td>
-                        {site.cut_positions.length > 0
-                          ? site.cut_positions.join(", ")
-                          : (en ? "No recorded cuts" : "記録された切断なし")}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {restrictionSites.map(site => <details key={site.enzyme}><summary>{site.enzyme} · {en ? "Show cleavage sequence" : "切断配列を表示"}</summary><RestrictionPattern detail={site.enzyme_detail} /></details>)}
-            </section>
-          )}
-
-          {!basic && !loading && !error && (
-            <p className="seq-hint">
-              上のテキストボックスに塩基配列を貼り付けて「この配列を解析する」を押すと、ここに長さ・GC%・ORF・制限酵素サイトが表示されます。
-            </p>
+            <div className="primer-row">
+              <button
+                type="button"
+                className="seq-button secondary"
+                onClick={() => {
+                  const md = buildMarkdownReport();
+                  if (!md) return;
+                  downloadMarkdown(md, "sequence_analysis");
+                }}
+                disabled={!basic}
+              >
+                {en ? "Save Markdown" : "Markdown で保存"}
+              </button>
+              <button
+                type="button"
+                className="seq-button secondary"
+                onClick={() => {
+                  const md = buildMarkdownReport();
+                  if (!md) return;
+                  openPrintViewForMarkdown(md, "Sequence 解析レポート");
+                }}
+                disabled={!basic}
+              >
+                {en ? "Print / Save PDF" : "印刷 / PDF 保存"}
+              </button>
+            </div>
           )}
         </div>
+        {basic && (
+          <section className="seq-result-block">
+            <dl className="sequence-metrics">
+              <div><dt>{en ? "Length" : "配列長"}</dt><dd>{basic.length} bp</dd></div>
+              <div><dt>{en ? "GC content" : "GC 含量"}</dt><dd>{basic.gc_percent.toFixed(2)} %</dd></div>
+            </dl>
+            {(orfs.length > 0 || restrictionSites.length > 0) && (
+              <SequenceTrack
+                length={basic.length}
+                orfs={orfs}
+                restrictionSites={restrictionSites}
+              />
+            )}
+            <div className="seqviz-wrapper">
+              <SeqvizViewer
+                sequence={sequence}
+                name="Custom sequence"
+              />
+            </div>
+          </section>
+        )}
+
+        {orfs.length > 0 && (
+          <section className="seq-result-block">
+            <h4>{en ? "ORF candidates" : "ORF の候補"}</h4>
+            <table className="seq-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>{en ? "Frame" : "フレーム"}</th>
+                  <th>{en ? "Start" : "開始"}</th>
+                  <th>{en ? "End" : "終了"}</th>
+                  <th>{en ? "Length (aa)" : "長さ (aa)"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orfs.map((orf, idx) => (
+                  <tr key={`${orf.frame}-${orf.start}-${orf.end}-${idx}`}>
+                    <td>{idx + 1}</td>
+                    <td>{orf.frame}</td>
+                    <td>{orf.start}</td>
+                    <td>{orf.end}</td>
+                    <td>{orf.length_aa}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {restrictionSites.length > 0 && (
+          <section className="seq-result-block">
+            <h4>{en ? "Restriction sites" : "制限酵素サイト"}</h4>
+            <table className="seq-table">
+              <thead>
+                <tr>
+                  <th>{en ? "Enzyme" : "酵素"}</th>
+                  <th>{en ? "First base after cleavage (1-based)" : "切断後の最初の塩基（1始まり）"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {restrictionSites.map((site) => (
+                  <tr key={site.enzyme}>
+                    <td>{site.enzyme}</td>
+                    <td>
+                      {site.cut_positions.length > 0
+                        ? site.cut_positions.join(", ")
+                        : (en ? "No recorded cuts" : "記録された切断なし")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {restrictionSites.map(site => <details key={site.enzyme}><summary>{site.enzyme} · {en ? "Show cleavage sequence" : "切断配列を表示"}</summary><RestrictionPattern detail={site.enzyme_detail} /></details>)}
+          </section>
+        )}
+
+        {!basic && !loading && !error && (
+          <p className="sequence-empty">
+            {en
+              ? "Run the analysis to view sequence length, GC content, ORFs, restriction sites and the SeqViz map."
+              : "解析を実行すると、配列長・GC 含量・ORF・制限酵素サイトと SeqViz のマップが表示されます。"}
+          </p>
+        )}
       </div>
     </section>
   );

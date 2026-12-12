@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useLanguage } from "../utils/language";
 import { useWorkbench } from "../utils/workbenchContext";
 import { extractPrimerSeqsFromLine, normalizePrimerSeq, parseFastaPrimers } from "../utils/primerInput";
 import { normalizeWorkflowSequence } from "../utils/workflowSequence";
@@ -32,6 +33,8 @@ const parsePrimerPairs = (text: string): PrimerPair[] => {
 };
 
 export const WorkflowPanel: React.FC = () => {
+  const [language] = useLanguage();
+  const t = (ja: string, en: string) => language === "ja" ? ja : en;
   const { showToast } = useToast();
   const { setActiveTab, setPresetSequenceInput, setPresetBlastQuery, setPresetReversePair } = useWorkbench();
   const [seqText, setSeqText] = useState<string>("");
@@ -40,29 +43,34 @@ export const WorkflowPanel: React.FC = () => {
 
   const seqResult = useMemo(() => normalizeWorkflowSequence(seqText), [seqText]);
   const normalizedSeq = seqResult.ok ? seqResult.sequence : "";
-  const seqError = seqResult.ok ? "" : seqResult.error;
+  const seqError = seqResult.ok ? "" : t(
+    seqResult.error,
+    seqResult.error.includes("FASTA")
+      ? "Enter one raw sequence or one FASTA record. Do not combine records or formats."
+      : "Check the sequence for invalid characters. The input has not been modified.",
+  );
   const primerPairs = useMemo(() => parsePrimerPairs(primerText), [primerText]);
 
   const selectedPair = primerPairs[pairIndex] ?? null;
 
   const copyText = async (text: string, label: string) => {
-    const t = (text || "").trim();
-    if (!t) return;
+    const content = (text || "").trim();
+    if (!content) return;
     try {
-      await navigator.clipboard.writeText(t);
-      showToast(`${label} をコピーしました`, "success");
+      await navigator.clipboard.writeText(content);
+      showToast(t(`${label}をコピーしました`, `Copied ${label}.`), "success");
     } catch {
-      showToast(`${label} のコピーに失敗しました`, "error");
+      showToast(t(`${label}をコピーできませんでした`, `Could not copy ${label}.`), "error");
     }
   };
 
   const sendSequenceTo = (tab: "sequence" | "blast" | "primer_blast") => {
     if (!seqResult.ok) {
-      showToast(seqResult.error, "error");
+      showToast(seqError, "error");
       return;
     }
     if (!normalizedSeq) {
-      showToast("配列が空です。FASTA または塩基配列を貼り付けてください。", "error");
+      showToast(t("FASTA または塩基配列を貼り付けてください。", "Paste FASTA or raw sequence data."), "error");
       return;
     }
     if (tab === "sequence" || tab === "primer_blast") {
@@ -76,7 +84,7 @@ export const WorkflowPanel: React.FC = () => {
 
   const sendPairToReverse = () => {
     if (!selectedPair) {
-      showToast("プライマーが 1 ペア以上必要です。", "error");
+      showToast(t("プライマーが 1 ペア以上必要です。", "Enter at least one primer pair."), "error");
       return;
     }
     setPresetReversePair?.({ primer1: selectedPair.left, primer2: selectedPair.right });
@@ -84,107 +92,123 @@ export const WorkflowPanel: React.FC = () => {
   };
 
   return (
-    <div>
-      <h2 className="panel-title">Workflow（貼り付け→各タブへ送る）</h2>
-      <p className="panel-hint">
-        よくある作業を「貼り付け→送る」で繋げます。DB の初期選択は「DB管理」タブで変更できます。
-      </p>
-
-      <div className="form-grid">
-        <label className="seq-label grid-span-2">
-          配列（FASTA / 生配列）:
-          <textarea
-            className="seq-textarea"
-            rows={7}
-            value={seqText}
-            onChange={(e) => setSeqText(e.target.value)}
-            placeholder={"例:\n>gene\nATG..."}
-          />
-          <div className="seq-hint">正規化後: {normalizedSeq.length.toLocaleString()} bp</div>
-          {seqError ? (
-            <div className="seq-hint" role="alert" style={{ color: "#b42318" }}>
-              {seqError}
-            </div>
-          ) : null}
-        </label>
-
-        <label className="seq-label grid-span-2">
-          プライマー（2行=1ペア / FASTA 可）:
-          <textarea
-            className="seq-textarea"
-            rows={6}
-            value={primerText}
-            onChange={(e) => setPrimerText(e.target.value)}
-            placeholder={"例:\nGCATGGCTTGTGATGCAACA\nTGGTACGTGTGGTTCAGTTTCA"}
-          />
-          <div className="seq-hint">検出: {primerPairs.length.toLocaleString()} ペア</div>
-        </label>
+    <section className="workflow">
+      <div className="workflow-intro">
+        <div>
+          <h2 className="panel-title">{t("ワークフロー", "Workflow")}</h2>
+          <p>{t("配列またはプライマーを貼り付けて、送信先のツールを選びます。", "Paste a sequence or primer pair, then choose a destination.")}</p>
+        </div>
+        <button
+          type="button"
+          className="seq-button secondary"
+          onClick={() => setActiveTab?.("db_manage")}
+          title={t("検索に使う既定のデータベースを変更します", "Change the default search databases")}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+            <path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0" />
+          </svg>
+          {t("DB管理を開く", "Manage databases")}
+        </button>
       </div>
 
-      <details className="ui-details" style={{ marginTop: "0.6rem" }} open>
-        <summary>送る / コピー</summary>
-        <div className="ui-details-body">
-          <div className="primer-row" style={{ flexWrap: "wrap" }}>
-            <button type="button" className="seq-button" onClick={() => sendSequenceTo("sequence")} disabled={!normalizedSeq}>
-              Sequence 解析へ
-            </button>
-            <button type="button" className="seq-button" disabled={!normalizedSeq} onClick={() => sendSequenceTo("primer_blast")}>
-              PCR設計・特異性確認へ
-            </button>
-            <button type="button" className="seq-button" onClick={() => sendSequenceTo("blast")} disabled={!normalizedSeq}>
-              BLAST へ
-            </button>
-            <button type="button" className="seq-button secondary" onClick={() => setActiveTab?.("db_manage")}>
-              DB管理を開く
-            </button>
-            <button type="button" className="seq-button secondary" onClick={() => void copyText(normalizedSeq, "配列")} disabled={!normalizedSeq}>
-              配列をコピー
-            </button>
-          </div>
-
-          <div style={{ marginTop: "0.55rem" }}>
-            <div className="primer-row" style={{ alignItems: "center" }}>
-              <label className="seq-hint">
-                ペア選択:
-                <select
-                  className="seq-input"
-                  value={String(pairIndex)}
-                  onChange={(e) => setPairIndex(Math.max(0, Number(e.target.value) || 0))}
-                  style={{ marginLeft: "0.35rem", width: "min(420px, 70vw)" }}
-                >
-                  {primerPairs.length ? (
-                    primerPairs.map((p, idx) => (
-                      <option key={`${idx}-${p.left}-${p.right}`} value={String(idx)}>
-                        #{idx + 1} ({p.left.length}/{p.right.length}) {p.left.slice(0, 12)}… / {p.right.slice(0, 12)}…
-                      </option>
-                    ))
-                  ) : (
-                    <option value="0">（プライマー未入力）</option>
-                  )}
-                </select>
-              </label>
-              <button type="button" className="seq-button" onClick={sendPairToReverse} disabled={!selectedPair}>
-                Primer 逆引きへ（このペア）
-              </button>
-              <button
-                type="button"
-                className="seq-button secondary"
-                onClick={() => void copyText(primerText, "プライマー原文")}
-                disabled={!primerText.trim()}
-              >
-                プライマー原文をコピー
+      <div className="workflow-columns">
+        <div>
+          <div className="workflow-editor">
+            <div className="workflow-caption">
+              <label htmlFor="workflow-sequence">{t("塩基配列", "Sequence")}</label>
+              <span>{t("FASTA / 生配列", "FASTA / raw sequence")}</span>
+            </div>
+            <textarea
+              id="workflow-sequence"
+              className="seq-textarea"
+              aria-describedby="workflow-length"
+              aria-invalid={Boolean(seqError)}
+              spellCheck={false}
+              rows={7}
+              value={seqText}
+              onChange={(e) => setSeqText(e.target.value)}
+              placeholder={t("ここに 1 配列を貼り付けてください", "Paste one sequence here")}
+            />
+            <div className="workflow-status">
+              <span id="workflow-length">{t("正規化後", "Normalized")} <strong>{normalizedSeq.length.toLocaleString()} bp</strong></span>
+              <button type="button" className="link-button" onClick={() => void copyText(normalizedSeq, t("配列", "sequence"))} disabled={!normalizedSeq}>
+                {t("配列をコピー", "Copy sequence")}
               </button>
             </div>
-
-            {selectedPair ? (
-              <div className="seq-hint" style={{ marginTop: "0.25rem" }}>
-                選択中: F/R 不明でOK（Primer 逆引き側で向きを自動判定します） / {selectedPair.left} / {selectedPair.right}
-              </div>
-            ) : null}
           </div>
+          {seqError && <p className="seq-error" role="alert">{seqError}</p>}
+          <details open>
+            <summary>{t("配列の送信先", "Send sequence to")}</summary>
+            <div className="workflow-destinations">
+              <button type="button" onClick={() => sendSequenceTo("sequence")} disabled={!normalizedSeq}>
+                <strong>{t("配列解析", "Sequence analysis")}</strong>
+                <span>{t("GC含量・ORF・制限酵素", "GC content, ORFs and restriction sites")}</span>
+              </button>
+              <button type="button" onClick={() => sendSequenceTo("primer_blast")} disabled={!normalizedSeq}>
+                <strong>PrimerBLAST</strong>
+                <span>{t("PCR設計・特異性確認", "PCR design and specificity")}</span>
+              </button>
+              <button type="button" onClick={() => sendSequenceTo("blast")} disabled={!normalizedSeq}>
+                <strong>BLAST</strong>
+                <span>{t("ローカルDBを検索", "Search local databases")}</span>
+              </button>
+            </div>
+          </details>
         </div>
-      </details>
-    </div>
+
+        <div>
+          <div className="workflow-editor">
+            <div className="workflow-caption">
+              <label htmlFor="workflow-primers">{t("プライマー", "Primers")}</label>
+              <span>{t("2行で1ペア / FASTA", "Two lines per pair / FASTA")}</span>
+            </div>
+            <textarea
+              id="workflow-primers"
+              className="seq-textarea"
+              aria-describedby="workflow-pair-count"
+              spellCheck={false}
+              rows={7}
+              value={primerText}
+              onChange={(e) => setPrimerText(e.target.value)}
+              placeholder={t("ここにプライマーペアを貼り付けてください", "Paste primer pairs here")}
+            />
+            <div className="workflow-status">
+              <span id="workflow-pair-count">{t("検出", "Pairs detected")} <strong>{primerPairs.length.toLocaleString()}{t(" ペア", "")}</strong></span>
+              <button type="button" className="link-button" onClick={() => void copyText(primerText, t("プライマー原文", "original primer text"))} disabled={!primerText.trim()}>
+                {t("プライマー原文をコピー", "Copy original text")}
+              </button>
+            </div>
+          </div>
+          <details open>
+            <summary>{t("プライマー逆引き", "Primer lookup")}</summary>
+            <label className="seq-label">
+              {t("使用するペア", "Selected pair")}
+              <select
+                className="seq-input"
+                disabled={!primerPairs.length}
+                value={String(pairIndex)}
+                onChange={(e) => setPairIndex(Math.max(0, Number(e.target.value) || 0))}
+              >
+                {primerPairs.length ? (
+                  primerPairs.map((p, idx) => (
+                    <option key={`${idx}-${p.left}-${p.right}`} value={String(idx)}>
+                      #{idx + 1} ({p.left.length}/{p.right.length}) {p.left.slice(0, 12)}… / {p.right.slice(0, 12)}…
+                    </option>
+                  ))
+                ) : (
+                  <option value="0">{t("未選択", "No pair selected")}</option>
+                )}
+              </select>
+            </label>
+            {selectedPair && <p className="workflow-pair"><code>{selectedPair.left}</code> / <code>{selectedPair.right}</code></p>}
+            <p className="seq-hint">{t("F / R の向きは逆引き画面で自動判定します。", "Primer lookup detects F / R orientation automatically.")}</p>
+            <button type="button" className="seq-button" onClick={sendPairToReverse} disabled={!selectedPair}>
+              {t("このペアを逆引きへ送る", "Send pair to lookup")}
+            </button>
+          </details>
+        </div>
+      </div>
+    </section>
   );
 };
-

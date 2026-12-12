@@ -9,6 +9,16 @@ A local-first sequence analysis GUI for Windows. The browser and React frontend 
 
 Windows向けのローカル配列解析GUIです。ブラウザとReact frontendはWindows、FastAPI・NCBI BLAST+・Primer3はWSL2 Ubuntuで動きます。ゲノムとBLAST DBは利用者のPC内に置きます。
 
+## 画面の使い方 / Navigation
+
+上段の「配列」「プライマー」「マーカー」「BLAST」で作業を選び、下段でツールを切り替えます。
+同じウィンドウで別のグループから戻ると、最後に使ったツールと入力内容が残っています。
+「配列」のワークフローからは、入力を別のツールへ送れます。右上の「？」で使い方と環境を確認できます。
+
+Choose Sequence, Primers, Markers or BLAST in the top bar, then select a tool below.
+Switching groups keeps each tool's input and returns to the last tool used in that group.
+The Workflow view under Sequence sends input to other tools. Open **?** for help and environment details.
+
 ## 同じ配列を複数の方法で調べる / Following a sequence across analyses
 
 BLAST検索、既存プライマーの確認、マーカー設計を同じローカル作業環境から使えます。プライマー設計は組み込みの `primerblast-oss` を呼び出し、GUIとCLIが共通の解析結果を扱います。配列相同性を示すヒットと、プライマーペアが作り得る産物は別々の根拠として確認できます。
@@ -149,6 +159,12 @@ focused repo の共通ファイル（backend / tools / launcher / security-criti
 意図的な差分（`focusedTabs.ts`、repo 固有 README など）は
 `tools/focused-distributions.json` の allowlist に理由つきで記録されており、
 false positive にはなりません。
+
+各製品の `App.tsx` と `styles.css` は個別に管理します。共通パネルの変更に新しいスタイルが必要な場合は、
+該当する製品の CSS にも反映してください。同期スクリプトはこの2ファイルを上書きしません。
+
+Each distribution owns its navigation and stylesheet. When shared panels need new styling,
+apply those rules to each affected distribution. Sync preserves its `App.tsx` and `styles.css`.
 
 ```powershell
 node tools\check-focused-distributions.mjs              # drift チェック（一時領域に shallow clone）
