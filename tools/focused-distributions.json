@@ -12,6 +12,7 @@
         "README.md": "repo 固有の README",
         ".github/workflows/ci.yml": "focused repo 独自の CI 定義",
         "frontend/workbench/index.html": "product name の title",
+        "frontend/workbench/src/styles.css": "各製品で使うエディターとナビゲーションのスタイルだけを収録",
         "frontend/workbench/src/App.tsx": "focusedTabs のみを表示する版"
       },
       "revision": "4f1308e4bdf47f71742c00a180823e6dd7e3dfae",
@@ -46,6 +47,7 @@
         "README.md": "repo 固有の README",
         ".github/workflows/ci.yml": "focused repo 独自の CI 定義",
         "frontend/workbench/index.html": "product name の title",
+        "frontend/workbench/src/styles.css": "各製品で使うエディターとナビゲーションのスタイルだけを収録",
         "frontend/workbench/src/App.tsx": "focusedTabs のみを表示する版"
       },
       "revision": "2afbac3a251cf61839766b9caccdb63942ce720a",
@@ -81,6 +83,7 @@
         "README.md": "repo 固有の README",
         ".github/workflows/ci.yml": "focused repo 独自の CI 定義",
         "frontend/workbench/index.html": "product name の title",
+        "frontend/workbench/src/styles.css": "各製品で使うエディターとナビゲーションのスタイルだけを収録",
         "frontend/workbench/src/App.tsx": "focusedTabs のみを表示する版"
       },
       "revision": "e1c310a966c154130895e189afa448155fd599a0",
