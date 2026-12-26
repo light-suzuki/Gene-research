@@ -92,27 +92,28 @@ Stop all processes started by the launcher:
 
 ## Use your own genome / 手持ちゲノムを使う
 
-Do not copy a genome into this repository. Store it in WSL, build a BLAST
-database, then register the database prefix in the **DB Manager** tab.
+Store the genome outside this repository. Build the indexes in WSL under the
+default database directory, then reload the list in **DB Manager**.
 
 ```bash
-mkdir -p ~/sequence-workbench-data/blastdb
+mkdir -p ~/.sequence_workbench/blast_databases
 makeblastdb \
   -in ~/sequence-workbench-data/my_genome.fa \
   -dbtype nucl \
-  -out ~/sequence-workbench-data/blastdb/my_genome
+  -out ~/.sequence_workbench/blast_databases/my_genome
 ```
 
-Register this prefix:
+Select `my_genome` from the list. The full WSL prefix is:
 
 ```text
-/home/<your-wsl-user>/sequence-workbench-data/blastdb/my_genome
+/home/<your-wsl-user>/.sequence_workbench/blast_databases/my_genome
 ```
 
-Register the prefix passed to `-out`, not `.nhr`, `.nin`, or `.nsq`
-files. For protein databases use `-dbtype prot`.
+For a different index directory, set `BLAST_DATABASES_DIR` in `.env.wsl` and
+restart. For protein databases use `-dbtype prot`.
 
-ゲノムはrepo外に置き、`makeblastdb -out`へ渡したprefixをDB管理タブへ登録します。
+WSLの既定フォルダに索引を作成し、DB管理で一覧を再読み込みします。
+別の場所を使う場合は、`.env.wsl` の `BLAST_DATABASES_DIR` に索引のあるフォルダを指定して再起動します。
 
 ## Optional configuration / 任意設定
 
@@ -207,22 +208,17 @@ Invoke-RestMethod http://127.0.0.1:8000/blast/local_dbs
 | `WSL2 with Ubuntu is required` | Run `wsl --install -d Ubuntu`, reboot if requested, and open Ubuntu once |
 | `python3 not found` | Install the listed apt packages in Ubuntu |
 | Primer3 is unavailable | Run `wsl which primer3_core`; do not install the Windows build |
-| BLAST DB is not listed | Register the `makeblastdb -out` prefix and use a WSL path |
+| BLAST DB is not listed | Check the WSL index directory and `BLAST_DATABASES_DIR`, then reload the list |
 | Port 5173 or 8000 is in use | Stop the process using that port, or run this repo's `stop_windows.ps1` |
 | Startup fails | Read `.runtime\backend.error.log`, `proxy.error.log`, and `frontend.error.log` |
 | Browser shows an old UI | Stop, delete `frontend\workbench\node_modules\.vite`, and start again |
 
 ## Clean removal / 完全削除
 
-First run `stop_windows.ps1`. Delete the cloned repository. To also delete the
-shared Python environment and all data you deliberately stored in the example
-location:
-
-```powershell
-wsl -d Ubuntu -- bash -lc "rm -rf ~/.sequence_workbench/venvs/bioapi ~/sequence-workbench-data"
-```
-
-The application never deletes user data automatically.
+Run `stop_windows.ps1`, then delete the clone. The WSL environment in
+`~/.sequence_workbench/venvs/bioapi` and local database files may be shared by
+other Workbench installations. Check their use and back up research data before
+removing any of those files.
 
 ## Privacy and repository hygiene / プライバシー
 
