@@ -15,10 +15,10 @@
         "frontend/workbench/src/styles.css": "各製品で使うエディターとナビゲーションのスタイルだけを収録",
         "frontend/workbench/src/App.tsx": "focusedTabs のみを表示する版"
       },
-      "revision": "45cefc72491c7594847c346c4b9c3e509e3116e7",
+      "revision": "7d88cc8bcb126acfbb12f8e552c5a2f45049ff43",
       "description": "BLAST, BLAST-OR, and DB management",
       "branch": "main",
-      "parentRevision": "d208cb2679e1e40983c941e68eb4bf2622cecd14",
+      "parentRevision": "a3a3a73489ecb47a2fe0cb9aba5dee0654a2e82f",
       "repo": "light-suzuki/LocalBlastWorkbench",
       "removedFiles": [
         ".github/workflows/focused-distributions.yml",
@@ -35,6 +35,7 @@
         "frontend/workbench/src/components/SequenceViewer.tsx",
         "frontend/workbench/src/components/WorkflowPanel.tsx",
         "tools/check-focused-distributions.mjs",
+        "tools/distribution-files.mjs",
         "tools/focused-distributions.json",
         "tools/sync-focused-distributions.mjs"
       ]
@@ -50,10 +51,10 @@
         "frontend/workbench/src/styles.css": "各製品で使うエディターとナビゲーションのスタイルだけを収録",
         "frontend/workbench/src/App.tsx": "focusedTabs のみを表示する版"
       },
-      "revision": "c511a7b961884f1aaff102765989840f1111325a",
+      "revision": "6a80c7632ab144cf187cfbe80f0e34de5f515635",
       "description": "primer design, specificity checks, and primer lookup",
       "branch": "main",
-      "parentRevision": "d208cb2679e1e40983c941e68eb4bf2622cecd14",
+      "parentRevision": "a3a3a73489ecb47a2fe0cb9aba5dee0654a2e82f",
       "repo": "light-suzuki/PrimerWorkbench",
       "removedFiles": [
         ".github/workflows/focused-distributions.yml",
@@ -71,6 +72,7 @@
         "frontend/workbench/src/components/SeqvizViewer.tsx",
         "frontend/workbench/src/components/WorkflowPanel.tsx",
         "tools/check-focused-distributions.mjs",
+        "tools/distribution-files.mjs",
         "tools/focused-distributions.json",
         "tools/sync-focused-distributions.mjs"
       ]
@@ -86,10 +88,10 @@
         "frontend/workbench/src/styles.css": "各製品で使うエディターとナビゲーションのスタイルだけを収録",
         "frontend/workbench/src/App.tsx": "focusedTabs のみを表示する版"
       },
-      "revision": "3b540a2576f1ae39d6aa7729e23e7ec90b17ef1d",
+      "revision": "021fc4fa75f7ea48a6731cca0fbde4fceadf2717",
       "description": "CDS/exon, sequencing-primer, and CAPS workflows",
       "branch": "main",
-      "parentRevision": "d208cb2679e1e40983c941e68eb4bf2622cecd14",
+      "parentRevision": "a3a3a73489ecb47a2fe0cb9aba5dee0654a2e82f",
       "repo": "light-suzuki/MarkerWorkbench",
       "removedFiles": [
         ".github/workflows/focused-distributions.yml",
@@ -106,6 +108,7 @@
         "frontend/workbench/src/components/SeqvizViewer.tsx",
         "frontend/workbench/src/components/WorkflowPanel.tsx",
         "tools/check-focused-distributions.mjs",
+        "tools/distribution-files.mjs",
         "tools/focused-distributions.json",
         "tools/sync-focused-distributions.mjs"
       ]
@@ -114,10 +117,10 @@
       "addedFiles": [
         "index.html"
       ],
-      "revision": "d1a6b07f94bf77c7661f3cddff9ae405f398be96",
+      "revision": "97aa78abefe8fa3bcc5b301fc2c3a5004374e022",
       "description": "offline browser-only sequence checks",
       "branch": "main",
-      "parentRevision": "d208cb2679e1e40983c941e68eb4bf2622cecd14",
+      "parentRevision": "a3a3a73489ecb47a2fe0cb9aba5dee0654a2e82f",
       "repo": "light-suzuki/SequenceInspector",
       "mode": "standalone",
       "sharedFiles": [
