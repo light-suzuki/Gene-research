@@ -5,7 +5,7 @@
 // SequenceInspector) is a source-level distribution of this repo. This script
 // verifies mechanically that:
 //   - every "common" file (present in both, not removed, not allowlisted)
-//     is byte-identical to the parent repo
+//     matches the parent, allowing Git-normalized checkout line endings
 //   - removedFiles (extraction rule) are actually absent
 //   - addedFiles (e.g. focusedTabs.ts) actually exist
 //   - no unexpected extra file appeared in the focused repo
@@ -14,7 +14,7 @@
 // A repo entry with "mode": "standalone" (e.g. SequenceInspector, a single-HTML
 // app with its own tree) is NOT a source distribution: only the files listed in
 // its "sharedFiles" (repo-wide boilerplate such as issue templates) must be
-// byte-identical to the parent; everything else in that repo is its own.
+// identical under the same rule; everything else in that repo is its own.
 //
 // To bring the focused repos back in sync after a parent change, run
 // tools/sync-focused-distributions.mjs (it applies exactly the rules above).
@@ -29,11 +29,11 @@
 // Exit codes: 0 = in sync, 1 = drift found or self-test failed, 2 = usage error.
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sameFile } from "./distribution-files.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MANIFEST_PATH = path.join(__dirname, "focused-distributions.json");
@@ -49,12 +49,7 @@ function runGit(args, cwd) {
   if (res.status !== 0) {
     throw new Error(`git ${args.join(" ")} failed (rc=${res.status}): ${(res.stderr || "").trim()}`);
   }
-  return (res.stdout || "").trim();
-}
-
-function hashFile(filePath) {
-  const data = readFileSync(filePath);
-  return createHash("sha256").update(data).digest("hex");
+  return args.includes("-z") ? res.stdout : res.stdout.trim();
 }
 
 // Tracked file list: git ls-files when the dir is a git checkout, otherwise a
@@ -63,7 +58,7 @@ function hashFile(filePath) {
 function listFiles(dir) {
   const gitDir = path.join(dir, ".git");
   if (existsSync(gitDir)) {
-    const files = runGit(["ls-files"], dir).split("\n").filter(Boolean);
+    const files = runGit(["ls-files", "-z"], dir).split("\0").filter(Boolean);
     return files;
   }
   const out = [];
@@ -92,10 +87,22 @@ function checkRepo(entry, parentDir, workDir) {
     mkdirSync(workDir, { recursive: true });
     const url = `https://github.com/${entry.repo}.git`;
     if (existsSync(repoDir)) {
-      runGit(["fetch", "--quiet", "--depth", "1", "origin", entry.branch], repoDir);
-      runGit(["reset", "--quiet", "--hard", "FETCH_HEAD"], repoDir);
+      if (lstatSync(repoDir).isSymbolicLink() || !existsSync(path.join(repoDir, ".git")) ||
+          runGit(["remote", "get-url", "origin"], repoDir) !== url ||
+          runGit(["status", "--porcelain", "--untracked-files=normal", "--ignored", "--ignore-submodules=none"], repoDir)) {
+        throw new Error("unsafe or dirty clone cache, choose a fresh --work-dir");
+      }
+      runGit(["fetch", "--quiet", "origin", "refs/heads/" + entry.branch], repoDir);
+      if (runGit(["rev-parse", "HEAD"], repoDir) !== runGit(["rev-parse", "FETCH_HEAD"], repoDir)) {
+        if (runGit(["branch", "--show-current"], repoDir)) {
+          throw new Error("refusing to switch an existing branch, choose a fresh --work-dir");
+        }
+        runGit(["merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD"], repoDir);
+        runGit(["checkout", "--quiet", "--no-overwrite-ignore", "--detach", "FETCH_HEAD"], repoDir);
+      }
     } else {
       runGit(["clone", "--quiet", "--depth", "1", "--branch", entry.branch, url, repoDir], workDir);
+      runGit(["checkout", "--quiet", "--detach", "HEAD"], repoDir);
     }
   }
   const head = existsSync(path.join(repoDir, ".git")) ? runGit(["rev-parse", "HEAD"], repoDir) : null;
@@ -107,7 +114,7 @@ function checkRepo(entry, parentDir, workDir) {
     for (const file of entry.sharedFiles ?? []) {
       if (!parentFiles.includes(file)) standaloneDrift.push(`shared file missing in parent: ${file}`);
       else if (!focusedFiles.includes(file)) standaloneDrift.push(`missing: ${file}`);
-      else if (hashFile(path.join(parentDir, file)) !== hashFile(path.join(repoDir, file))) {
+      else if (!sameFile(parentDir, repoDir, file)) {
         standaloneDrift.push(`modified: ${file}`);
       }
     }
@@ -134,14 +141,10 @@ function checkRepo(entry, parentDir, workDir) {
       continue;
     }
     if (intentional.has(file)) {
-      const parentHash = hashFile(path.join(parentDir, file));
-      const focusedHash = hashFile(path.join(repoDir, file));
-      if (parentHash !== focusedHash) intentionalHits.push(file);
+      if (!sameFile(parentDir, repoDir, file)) intentionalHits.push(file);
       continue;
     }
-    const parentHash = hashFile(path.join(parentDir, file));
-    const focusedHash = hashFile(path.join(repoDir, file));
-    if (parentHash !== focusedHash) drift.push(`modified: ${file}`);
+    if (!sameFile(parentDir, repoDir, file)) drift.push(`modified: ${file}`);
   }
 
   for (const file of removed) {
@@ -209,10 +212,9 @@ function printResults(results, parentHead) {
 // self-test: fixture-based drift detection
 // ---------------------------------------------------------------------------
 function runSelfTest() {
-  const base = path.join(tmpdir(), "focused-distribution-self-test");
-  rmSync(base, { recursive: true, force: true });
+  const base = mkdtempSync(path.join(tmpdir(), "focused-distribution-self-test-"));
   const parentDir = path.join(base, "parent");
-  const focusedDir = path.join(base, "focused");
+  const focusedDir = path.join(base, "fixture_focused");
 
   const common = "backend/common.py";
   const allowlisted = "frontend/App.tsx";
@@ -248,7 +250,21 @@ function runSelfTest() {
   };
 
   const [result] = runChecks(manifest, parentDir, base);
+  for (const dir of [parentDir, focusedDir]) {
+    runGit(["init", "--quiet"], dir);
+    writeFileSync(path.join(dir, ".gitattributes"), "*.py text\n*.bin -text\n");
+    const contents = dir === parentDir ? "VALUE=1\n" : "VALUE=1\r\n";
+    writeFileSync(path.join(dir, "text.py"), contents);
+    writeFileSync(path.join(dir, "data.bin"), contents);
+  }
+  runGit(["config", "protocol.allow", "never"], focusedDir);
+  runGit(["remote", "add", "origin", "https://github.com/fixture/focused.git"], focusedDir);
+  const [dirty] = runChecks({ repos: [{ repo: "fixture/focused", branch: "main" }] }, parentDir, base);
   const ok =
+    dirty.error?.includes("dirty clone cache") &&
+    readFileSync(path.join(focusedDir, common), "utf8") === "VALUE=2\n" &&
+    sameFile(parentDir, focusedDir, "text.py") &&
+    !sameFile(parentDir, focusedDir, "data.bin") &&
     result.drift.some((d) => d.includes(common)) &&
     !result.drift.some((d) => d.includes(allowlisted)) &&
     !result.drift.some((d) => d.includes(removed)) &&
@@ -261,7 +277,7 @@ function runSelfTest() {
     console.error("SELF-TEST FAILED");
     return 1;
   }
-  console.log("SELF-TEST PASSED (drift detected, intentional diff tolerated)");
+  console.log("SELF-TEST PASSED (drift, intentional differences, EOLs and dirty cache)");
   return 0;
 }
 
@@ -293,14 +309,20 @@ function main() {
   const manifestPath = process.env.FOCUSED_MANIFEST || MANIFEST_PATH;
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const parentDir = parentDirArg ? path.resolve(parentDirArg) : path.resolve(__dirname, "..");
-  const workDir = workDirArg ? path.resolve(workDirArg) : path.join(tmpdir(), "focused-distributions-check");
 
   if (!existsSync(parentDir)) {
     console.error(`parent dir not found: ${parentDir}`);
     return 2;
   }
 
-  const parentHead = runGit(["rev-parse", "HEAD"], parentDir);  const results = runChecks(manifest, parentDir, workDir);
+  const parentHead = runGit(["rev-parse", "HEAD"], parentDir);
+  const workDir = workDirArg ? path.resolve(workDirArg) : mkdtempSync(path.join(tmpdir(), "focused-distributions-"));
+  let results;
+  try {
+    results = runChecks(manifest, parentDir, workDir);
+  } finally {
+    if (!workDirArg) rmSync(workDir, { recursive: true, force: true });
+  }
   const driftTotal = printResults(results, parentHead);
 
   if (flags.record) {
